@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyon TCL + Vélo'v</title>
+<meta name="claude:search" content="Calculateur d'itinéraire pour Lyon qui compare trois façons de se déplacer : transports en commun TCL seuls, Vélo'v seul, ou un mélange des deux. On choisit un départ et une arrivée par recherche ou en cliquant sur une carte des lignes de métro, tram et bus, et la page affiche les temps estimés et les étapes. Ressemble à un planificateur de trajet multimodal façon appli de transport.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un outil de transport net, factuel, rapide à lire.
+   IDEA: un indicateur horaire suisse posé sur un plan de réseau.
+   PICTURE: la carte du réseau elle-même, grande, avec le trajet tracé dessus.
+   COLOUR and TYPE: blanc, noir, rouge signal #e4002b, un gris ; Archivo large 800 pour les durées.
+   LAYOUT: panneau de saisie et résultats à gauche, carte à droite ; empilé sous 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--red:light-dark(#e4002b,#ff4d5e);--land:light-dark(#f4f4f2,#161616);--comm:light-dark(#fff,#1d1d1d);--water:light-dark(#cfe2ef,#1b2c3a);--bus:light-dark(#c9c9c9,#3a3a3a);--card:light-dark(#fff,#141414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(26px,3.4vw,38px);line-height:1.05;margin:0;text-wrap:balance}
+.app{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);min-height:100vh;border-top:6px solid var(--ink)}
+.side{padding:22px 22px 40px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px}
+.lede{color:var(--mut);margin:6px 0 0;font-size:15px}
+.mapw{position:sticky;top:0;height:100vh;background:var(--land);overflow:hidden;touch-action:none}
+#map{width:100%;height:100%;display:block;cursor:crosshair;user-select:none}
+.zoom{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px}
+.zoom button,.btn{font:inherit;font-weight:700;min-height:44px;min-width:44px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer}
+.zoom button{font-size:22px;line-height:1}
+.hint{position:absolute;left:14px;bottom:14px;right:80px;background:var(--bg);border-left:4px solid var(--red);padding:8px 12px;font-size:14px;max-width:420px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.f{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px 10px;align-items:center;position:relative}
+.dot{width:30px;height:30px;display:grid;place-items:center;font-weight:800;color:#fff;font-size:14px}
+.dot.a{background:var(--ink);color:var(--bg);border-radius:50%}.dot.b{background:var(--red)}
+.inp{position:relative}
+.inp input{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.inp input.on{border-color:var(--ink)}
+.sug{position:absolute;z-index:5;left:0;right:0;top:100%;background:var(--bg);border:2px solid var(--ink);margin:0;padding:0;list-style:none;max-height:300px;overflow:auto}
+.sug li{padding:9px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.sug li small{color:var(--mut);white-space:nowrap}
+.sug li[aria-selected=true],.sug li:hover{background:var(--land)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:0 14px;font-size:15px}.btn.pri{background:var(--ink);color:var(--bg)}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+details.opt{border-top:1px solid var(--line);padding-top:10px}
+details.opt summary{cursor:pointer;font-weight:700;min-height:32px}
+.opts{display:grid;gap:12px;margin-top:10px}
+.opts label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px;align-items:center}
+.opts input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--red)}
+.opts output{font-weight:700;white-space:nowrap}
+.ck{display:flex!important;gap:10px;align-items:flex-start}.ck input{width:20px;height:20px;accent-color:var(--red);margin-top:2px}
+.res{display:grid;gap:12px}
+.card{border:2px solid var(--line);background:var(--card);padding:14px 14px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.card.sel{border-color:var(--ink)}
+.card .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.card .min{font-stretch:118%;font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .min small{font-size:17px;font-weight:700;margin-left:2px}
+.card .lab{font-weight:700}.card .best{background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:2px 8px}
+.seq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:14px;color:var(--mut)}
+.bd{display:inline-grid;place-items:center;min-width:28px;height:26px;padding:0 6px;font-weight:800;font-size:14px;border-radius:4px}
+.bd.met{border-radius:50%;min-width:28px;width:28px;height:28px}
+.bd.vel{background:var(--red);color:#fff}
+.steps{margin:12px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.steps li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.steps .t{font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps .s{color:var(--mut);font-size:14px}
+.empty{color:var(--mut);border:2px dashed var(--line);padding:18px;font-size:15px}
+.note{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+.note a{color:inherit}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--mut)}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.mapw{position:relative;height:62vh;order:-1}.side{border-right:0}.hint{font-size:13px}}
+@media(max-width:600px){.card .min{font-size:38px}.side{padding:18px 16px 32px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="side">
+    <header>
+      <h1>Le plus rapide entre TCL et Vélo'v</h1>
+      <p class="lede">Choisissez un départ et une arrivée : on compare le trajet en transports, à Vélo'v, et le meilleur mélange des deux.</p>
+    </header>
+    <form id="frm" autocomplete="off">
+      <div class="f">
+        <span class="dot a" aria-hidden="true">A</span>
+        <div class="inp"><input id="qa" placeholder="Départ : adresse, arrêt, station…" aria-label="Départ"><ul class="sug" id="sa" role="listbox" hidden></ul></div>
+        <span class="dot b" aria-hidden="true">B</span>
+        <div class="inp"><input id="qb" placeholder="Arrivée : adresse, arrêt, station…" aria-label="Arrivée"><ul class="sug" id="sb" role="listbox" hidden></ul></div>
+      </div>
+    </form>
+    <div class="row">
+      <button class="btn" id="swap" type="button">Inverser A et B</button>
+      <button class="btn" id="clr" type="button">Effacer</button>
+    </div>
+    <div>
+      <div class="s" style="font-size:14px;color:var(--mut);margin-bottom:6px">Exemples</div>
+      <div class="row" id="pre"></div>
+    </div>
+    <details class="opt">
+      <summary>Réglages du calcul</summary>
+      <div class="opts">
+        <label>Vitesse à vélo <output id="obs"></output><input type="range" id="bs" min="10" max="22" step="1" value="15"></label>
+        <label>Vitesse à pied <output id="ows"></output><input type="range" id="ws" min="3" max="6" step="0.5" value="4.5"></label>
+        <label>Pénalité par montée dans un véhicule <output id="otp"></output><input type="range" id="tp" min="0" max="6" step="0.5" value="1.5"></label>
+        <label>Distance maximale à Vélo'v <output id="omb"></output><input type="range" id="mb" min="2" max="15" step="1" value="8"></label>
+        <label class="ck"><input type="checkbox" id="av"><span>Éviter les stations vides ou pleines <span class="s" id="snap" style="color:var(--mut)"></span></span></label>
+      </div>
+    </details>
+    <div class="res" id="res" aria-live="polite"><div class="empty">Tapez un arrêt dans A et B, ou cliquez deux fois sur la carte : d'abord le départ, puis l'arrivée.</div></div>
+    <p class="note">Estimations, pas des horaires : temps de trajet calculés sur la longueur des lignes et une vitesse moyenne par mode, attente égale à la moitié de l'intervalle habituel (métro 4 min, tram 7, lignes C 9, bus 15). Les trajets à vélo et à pied suivent les vraies rues (filaire des voies et aménagements cyclables de la Métropole), en préférant les pistes et bandes cyclables, mais sans connaître les sens interdits ni les pentes : la Croix-Rousse et Fourvière seront plus longues à vélo. Adresses : base adresses de la Métropole de Lyon. Données : réseau TCL et stations Vélo'v, <a href="https://data.grandlyon.com" target="_blank" rel="noopener">data.grandlyon.com</a>.</p>
+  </section>
+  <section class="mapw" id="mapw">
+    <svg id="map" aria-label="Carte du réseau TCL et des stations Vélo'v"></svg>
+    <div class="load" id="load">Chargement du réseau…</div>
+    <div class="zoom"><button id="zi" type="button" aria-label="Zoomer">+</button><button id="zo" type="button" aria-label="Dézoomer">−</button></div>
+    <div class="hint" id="hint">Cliquez sur la carte pour placer le départ (A).</div>
+  </section>
+</div>
+<script src="router.js"></script>
+<script src="road.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const NS='http://www.w3.org/2000/svg';
+const svg=$('map');
+let labG,D,R,places=[],A=null,B=null,next='A',view,sel='mix',results=null,routeG,markG,velG;
+const st={bs:15,ws:4.5,tp:1.5,mb:8,av:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem('tclvelov-opts')||'{}'))}catch(e){}
+const fmtMin=m=>m<1?'<1':String(Math.round(m));
+const fmtKm=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255};
+const badge=k=>{const L=D.lines[k];const c=L.c||'#888';return `<span class="bd ${L.f==='MET'?'met':''}" style="background:${esc(c)};color:${lum(c)>0.6?'#111':'#fff'}">${esc(L.l)}</span>`};
+
+/* ---------- carte ---------- */
+function setView(v){view=v;svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`);const r=Math.max(18,v.w/svg.clientWidth*3.2);velG&&velG.querySelectorAll('circle').forEach(c=>c.setAttribute('r',r));if(labG){const k=v.w/svg.clientWidth;labG.setAttribute('font-size',12*k);labG.style.display=v.w<16000?'':'none';labG.querySelectorAll('text').forEach(t=>{t.setAttribute('dx',8*k);t.setAttribute('dy',4*k)})}drawMarks()}
+function fit(x0,y0,x1,y1){const W=svg.clientWidth||800,H=svg.clientHeight||600;let w=x1-x0,h=y1-y0;if(w/h<W/H)w=h*W/H;else h=w*H/W;setView({x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2,w,h})}
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+const pts=a=>{let s='';for(let i=0;i<a.length;i+=2)s+=a[i]+','+a[i+1]+' ';return s};
+function drawBase(){
+  svg.innerHTML='';
+  const g=el('g',{},svg);
+  for(const c of D.comm)el('polygon',{points:pts(c),fill:'var(--comm)',stroke:'var(--line)','stroke-width':1,'vector-effect':'non-scaling-stroke'},g);
+  for(const w of D.water)el('polygon',{points:pts(w),fill:'var(--water)'},g);
+  const order={BUS:0,TRA:1,FUN:2,MET:3};
+  const sh=[...D.shapes].sort((a,b)=>order[D.lines[a.k].f]-order[D.lines[b.k].f]);
+  for(const s of sh){const L=D.lines[s.k];const bus=L.f==='BUS';
+    const pl=el('polyline',{points:pts(s.p),fill:'none',stroke:bus?'var(--bus)':L.c,'stroke-width':bus?1:L.f==='MET'?5:3.2,'stroke-linejoin':'round','stroke-linecap':'round','vector-effect':'non-scaling-stroke',opacity:bus?0.9:1},g);
+    el('title',{},pl).textContent='Ligne '+L.l}
+  labG=el('g',{'font-family':'Archivo,sans-serif','font-weight':700,fill:'var(--ink)',stroke:'var(--land)','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},svg);
+  const seen=new Map();for(const p of D.pats){const f=D.lines[p.k].f;if(f!=='MET'&&f!=='FUN')continue;for(const i of p.s){const s=D.stops[i];if(!seen.has(s[0]))seen.set(s[0],[s[1],s[2]])}}
+  for(const[n,[x,y]]of seen){const t=el('text',{x,y,'vector-effect':'non-scaling-stroke'},labG);t.textContent=n}
+  velG=el('g',{},svg);
+  D.vel.forEach(v=>{const c=el('circle',{cx:v[2],cy:v[3],r:30,fill:st.av&&(v[4]===0||v[5]===0)?'var(--mut)':'var(--red)',stroke:'var(--bg)','stroke-width':1,'vector-effect':'non-scaling-stroke'},velG);el('title',{},c).textContent=`Vélo'v ${v[0]} · ${v[4]} vélos, ${v[5]} places (relevé)`});
+  routeG=el('g',{},svg);markG=el('g',{},svg);
+}
+function drawMarks(){if(!markG)return;markG.innerHTML='';const r=view.w/svg.clientWidth;
+  for(const [p,l,c] of [[A,'A','var(--ink)'],[B,'B','var(--red)']]){if(!p)continue;
+    el('circle',{cx:p.x,cy:p.y,r:13*r,fill:c,stroke:'var(--bg)','stroke-width':3,'vector-effect':'non-scaling-stroke'},markG);
+    const t=el('text',{x:p.x,y:p.y+5*r,'text-anchor':'middle','font-size':14*r,'font-weight':800,fill:l==='A'?'var(--bg)':'#fff','font-family':'Archivo,sans-serif'},markG);t.textContent=l}}
+function drawRoute(){routeG.innerHTML='';const r=results&&results[sel];if(!r)return;
+  for(const l of r.legs){const p=l.pts.map(q=>q[0]+','+q[1]).join(' ');
+    if(l.t==='walk')el('polyline',{points:p,fill:'none',stroke:'var(--ink)','stroke-width':3,'stroke-dasharray':'2 6','stroke-linecap':'round','vector-effect':'non-scaling-stroke'},routeG);
+    else{const c=l.t==='bike'?(l.own?'var(--ink)':'var(--red)'):(D.lines[l.line].c||'#888');
+      el('polyline',{points:p,fill:'none',stroke:'var(--bg)','stroke-width':11,'stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'},routeG);
+      el('polyline',{points:p,fill:'none',stroke:c,'stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'},routeG)}}}
+const toMap=(cx,cy)=>{const b=svg.getBoundingClientRect();return[view.x+(cx-b.left)/b.width*view.w,view.y+(cy-b.top)/b.height*view.h]};
+function zoomAt(f,cx,cy){const[mx,my]=toMap(cx,cy);const w=Math.min(60000,Math.max(800,view.w*f));const k=w/view.w;setView({x:mx-(mx-view.x)*k,y:my-(my-view.y)*k,w,h:view.h*k})}
+const ptrs=new Map();let drag=null;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);drag={x:e.clientX,y:e.clientY,moved:0,v:{...view},pd:null}});
+svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!drag)return;const old=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(drag.pd)zoomAt(drag.pd/d,(a[0]+b[0])/2,(a[1]+b[1])/2);drag.pd=d;drag.moved=99;return}
+  const b=svg.getBoundingClientRect();const dx=e.clientX-old[0],dy=e.clientY-old[1];drag.moved+=Math.abs(dx)+Math.abs(dy);
+  setView({...view,x:view.x-dx/b.width*view.w,y:view.y-dy/b.height*view.h})});
+const up=e=>{ptrs.delete(e.pointerId);if(drag&&drag.moved<6&&ptrs.size===0&&e.type==='pointerup'){const[x,y]=toMap(e.clientX,e.clientY);place(next,{x,y,label:nearLabel(x,y)})}if(ptrs.size===0)drag=null};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
+$('zi').onclick=()=>{const b=svg.getBoundingClientRect();zoomAt(0.6,b.left+b.width/2,b.top+b.height/2)};
+$('zo').onclick=()=>{const b=svg.getBoundingClientRect();zoomAt(1.6,b.left+b.width/2,b.top+b.height/2)};
+const ro=new ResizeObserver(()=>{if(view){const W=svg.clientWidth,H=svg.clientHeight;if(W&&H)setView({...view,h:view.w*H/W})}});ro.observe(svg);
+
+/* ---------- lieux ---------- */
+function nearLabel(x,y){let b=null,bd=1e9;for(const s of D.stops){const d=Math.hypot(s[1]-x,s[2]-y);if(d<bd){bd=d;b=s}}return bd<250?'Près de '+b[0]:'Point sur la carte'}
+function buildPlaces(){const m=new Map();
+  for(const s of D.stops){const k=s[0]+'|'+s[3];const e=m.get(k)||{label:s[0],sub:s[3].replace(' Arrondissement',''),x:0,y:0,n:0};e.x+=s[1];e.y+=s[2];e.n++;m.set(k,e)}
+  places=[...m.values()].map(e=>({label:e.label,sub:e.sub,x:e.x/e.n,y:e.y/e.n,kind:'Arrêt'}));
+  for(const v of D.vel)places.push({label:"Vélo'v "+v[0],sub:'Station '+v[1],x:v[2],y:v[3],kind:'Vélo\'v'});
+  for(const p of places)p.n=norm(p.label+' '+p.sub)}
+function search(q){const n=norm(q);if(!n)return[];
+  const m=n.match(/^(\d+)\s*(bis|ter|quater|[a-d](?=\s))?\s*(.*)$/);const num=m&&m[3]?m[1]+(m[2]||''):null;const rest=num?m[3]:n;
+  const w=rest.split(' ').filter(Boolean);const out=[];
+  if(!num)for(const p of places){if(w.every(t=>p.n.includes(t)))out.push(p)}
+  out.sort((a,b)=>(norm(a.label).startsWith(n)?0:1)-(norm(b.label).startsWith(n)?0:1)||a.label.length-b.label.length);
+  const ad=[];
+  if(ADDR&&w.length&&rest.length>=3){for(const st of ADDR){if(w.every(t=>st.n.includes(t)))ad.push(st)}
+    const has=st=>num&&st.nums.some(z=>z.toLowerCase()===num)?0:1;
+    ad.sort((a,b)=>(norm(a.v).startsWith(rest)?0:1)-(norm(b.v).startsWith(rest)?0:1)||has(a)-has(b)||a.rk-b.rk||a.v.length-b.v.length);}
+  const res=ad.slice(0,num?8:4).map(st=>addrPick(st,num));
+  return(num?res.concat(out):out.slice(0,5).concat(res,out.slice(5))).slice(0,8)}
+let ADDR=null;
+function addrPick(st,num){if(!st.pts){let x=0,y=0;st.pts=st.xs.map((dx,i)=>[x+=dx,y+=st.ys[i]]);}
+  let i=Math.floor(st.nums.length/2),label=st.v,sub=st.c;
+  if(num){const k=st.nums.findIndex(z=>z.toLowerCase()===num);if(k>=0){i=k;label=st.nums[k]+' '+st.v}else{const want=parseInt(num);let b=0,bd=1e9;st.nums.forEach((z,j)=>{const d=Math.abs(parseInt(z)-want);if(d<bd){bd=d;b=j}});i=b;label=st.nums[b]+' '+st.v;sub=st.c+' · n° le plus proche'}}
+  else sub=st.c+' · rue';
+  return{label,sub,x:st.pts[i][0],y:st.pts[i][1],kind:'Adresse'}}
+function wire(inp,list,which){let items=[],cur=-1;
+  const show=()=>{list.innerHTML=items.map((p,i)=>`<li role="option" data-i="${i}" aria-selected="${i===cur}">${esc(p.label)}<small>${esc(p.sub)}</small></li>`).join('');list.hidden=!items.length};
+  inp.addEventListener('input',()=>{items=search(inp.value);cur=items.length?0:-1;show()});
+  inp.addEventListener('focus',()=>{next=which;hint()});
+  inp.addEventListener('keydown',e=>{if(list.hidden)return;if(e.key==='ArrowDown'){cur=Math.min(items.length-1,cur+1);show();e.preventDefault()}else if(e.key==='ArrowUp'){cur=Math.max(0,cur-1);show();e.preventDefault()}else if(e.key==='Enter'){e.preventDefault();if(items[cur])pick(items[cur])}else if(e.key==='Escape'){list.hidden=true}});
+  list.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(items[+li.dataset.i])}});
+  inp.addEventListener('blur',()=>setTimeout(()=>list.hidden=true,150));
+  const pick=p=>{list.hidden=true;place(which,{x:p.x,y:p.y,label:p.label});inp.blur()}}
+function place(which,p){if(which==='A'){A=p;$('qa').value=p.label;next=B?'B':'B'}else{B=p;$('qb').value=p.label;next=A?'A':'A'}
+  if(A&&B&&which==='B')next='B';
+  $('qa').classList.toggle('on',!!A);$('qb').classList.toggle('on',!!B);
+  try{localStorage.setItem('tclvelov-ab',JSON.stringify({A,B}))}catch(e){}
+  drawMarks();hint();compute(true)}
+function hint(){$('hint').textContent=!A?'Cliquez sur la carte pour placer le départ (A).':!B?"Cliquez sur la carte pour placer l'arrivée (B).":next==='A'?'Un clic sur la carte déplace le départ (A).':"Un clic sur la carte déplace l'arrivée (B)."}
+
+/* ---------- calcul ---------- */
+const MODES=[['mix','TCL + Vélo\'v',{transit:true,bike:true}],['tcl','TCL seul',{transit:true,bike:false}],['velov','Vélo\'v seul',{transit:false,bike:true}]];
+function compute(refit){if(!A||!B){renderRes();return}
+  const base={walkSpeed:st.ws,bikeSpeed:st.bs,transferPen:st.tp,useAvail:st.av,maxBike:st.mb*1000};
+  base.road=ROAD;results={};for(const[k,,o]of MODES)results[k]=refine(R.route([A.x,A.y],[B.x,B.y],{...base,...o}));
+  const wmin=st.ws*1000/60,bmin=st.bs*1000/60;
+  const wr=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'walk');const walk=wr?wr.m:Math.hypot(A.x-B.x,A.y-B.y)*1.25;results.walk={total:walk/wmin,m:walk};
+  const br=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'bike');results.own=br?{total:br.m/bmin+1,legs:[{t:'bike',own:true,min:br.m/bmin+1,m:br.m,pts:br.pts,via:ROAD.streets(br.names,200).slice(0,8)}]}:null;
+  if(refit){const xs=[A.x,B.x],ys=[A.y,B.y];const pad=Math.max(600,Math.hypot(A.x-B.x,A.y-B.y)*0.25);fit(Math.min(...xs)-pad,Math.min(...ys)-pad,Math.max(...xs)+pad,Math.max(...ys)+pad)}
+  renderRes();drawRoute()}
+function refine(r){if(!r||!ROAD)return r;const wmin=st.ws*1000/60,bmin=st.bs*1000/60;
+  for(const l of r.legs){const a=l.pts[0],b=l.pts[l.pts.length-1];
+    if(l.t==='walk'){const x=ROAD.route(a,b,'walk');if(x&&x.m<l.m*2.5+300){l.pts=x.pts;l.m=x.m;l.min=x.m/wmin}}
+    else if(l.t==='bike'){const x=ROAD.route(a,b,'bike');if(x){l.pts=x.pts;l.m=x.m;l.min=1.5+x.m/bmin;l.via=ROAD.streets(x.names,150).slice(0,6)}}}
+  r.total=r.legs.reduce((s,l)=>s+l.min+(l.wait||0),0);return r}
+function uses(r,t){return r&&r.legs.some(l=>l.t===t)}
+function seqHtml(r){return r.legs.map(l=>l.t==='walk'?`<span>pied ${fmtMin(l.min)}'</span>`:l.t==='bike'?`<span class="bd vel"${l.own?' style="background:var(--ink);color:var(--bg)"':''}>${l.own?'Vélo':"Vélo'v"}</span>`:badge(l.line)).join('<span aria-hidden="true">›</span>')}
+function stepsHtml(r){let t=0,h='';const V=D.vel;
+  for(const l of r.legs){const at=`<span class="t">${t<0.01?'0':fmtMin(t)}'</span>`;
+    if(l.t==='walk')h+=`<li>${at}<div>Marcher jusqu'à ${esc(R.name(l.to))}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min</div></div></li>`;
+    else if(l.own)h+=`<li>${at}<div>Rouler${l.via.length?' par '+l.via.map(esc).join(', '):' jusqu\'à l\'arrivée'}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min, stationnement compris</div></div></li>`;
+    else if(l.t==='bike'){const a=V[l.from-R.NS],b=V[l.to-R.NS];h+=`<li>${at}<div>Prendre un Vélo'v à <b>${esc(a[0])}</b>, le déposer à <b>${esc(b[0])}</b><div class="s">${l.via&&l.via.length?'Par '+l.via.map(esc).join(', ')+'<br>':''}${fmtKm(l.m)} · ${fmtMin(l.min)} min, prise et dépose comprises · au relevé : ${a[4]} vélos au départ, ${b[5]} places à l'arrivée</div></div></li>`}
+    else{const L=D.lines[l.line];h+=`<li>${at}<div>${badge(l.line)} direction ${esc(l.dir.replace(/[\s.]+$/,''))}<div class="s">Monter à ${esc(R.name(l.from))}, descendre à ${esc(R.name(l.to))} · ${l.stops} arrêt${l.stops>1?'s':''} · ${fmtMin(l.min)} min + attente ≈ ${fmtMin(l.wait)} min (un passage toutes les ${l.hw} min environ)</div></div></li>`;t+=l.wait}
+    t+=l.min}
+  return h+`<li><span class="t">${fmtMin(t)}'</span><div><b>Arrivée</b></div></li>`}
+function card(k,lab,r,isBest){return`<button class="card ${sel===k?'sel':''}" data-k="${k}" type="button" aria-pressed="${sel===k}"><div class="top"><span class="min">${fmtMin(r.total)}<small>min</small></span><span class="lab">${esc(lab)}</span>${isBest?'<span class="best">Le plus rapide</span>':''}</div><div class="seq">${seqHtml(r)}</div>${sel===k?`<ol class="steps">${stepsHtml(r)}</ol>`:''}</button>`}
+function renderRes(){const box=$('res');if(!A||!B){box.innerHTML=`<div class="empty">Tapez un arrêt dans A et B, ou cliquez deux fois sur la carte : d'abord le départ, puis l'arrivée.</div>`;return}
+  const list=MODES.filter(([k])=>results[k]);const best=Math.min(...list.map(([k])=>results[k].total));
+  let h='';
+  for(const[k,lab]of MODES){const r=results[k];if(!r){h+=`<div class="card"><span class="lab">${lab}</span><div class="s" style="color:var(--mut)">Aucun trajet trouvé avec ces réglages.</div></div>`;continue}
+    let lab2=lab;if(k==='mix'&&!(uses(r,'bike')&&uses(r,'ride')))lab2=uses(r,'bike')?"TCL + Vélo'v : le vélo seul suffit":uses(r,'ride')?"TCL + Vélo'v : les TCL seuls suffisent":lab;
+    if(!uses(r,'bike')&&!uses(r,'ride'))lab2=lab+" : à pied, c'est plus rapide";
+    h+=card(k,lab2,r,Math.abs(r.total-best)<0.5)}
+  const w=results.walk,o=results.own;if(o)h+=card('own','Ton propre vélo',o,false);h+=`<div class="s" style="font-size:14px;color:var(--mut)">À pied tout du long : ${fmtMin(w.total)} min pour ${fmtKm(w.m)}.</div>`;
+  box.innerHTML=h;
+  box.querySelectorAll('.card[data-k]').forEach(b=>b.onclick=()=>{sel=b.dataset.k;renderRes();drawRoute()})}
+
+/* ---------- réglages ---------- */
+const OPT=[['bs',v=>v+' km/h'],['ws',v=>String(v).replace('.',',')+' km/h'],['tp',v=>String(v).replace('.',',')+' min'],['mb',v=>v+' km']];
+for(const[id,f]of OPT){const i=$(id);i.value=st[id];$('o'+id).textContent=f(st[id]);i.oninput=()=>{st[id]=+i.value;$('o'+id).textContent=f(st[id]);save();compute(false)}}
+$('av').checked=st.av;$('av').onchange=()=>{st.av=$('av').checked;save();drawBase();setView(view);drawRoute();compute(false)};
+function save(){try{localStorage.setItem('tclvelov-opts',JSON.stringify(st))}catch(e){}}
+$('swap').onclick=()=>{[A,B]=[B,A];$('qa').value=A?A.label:'';$('qb').value=B?B.label:'';drawMarks();compute(false)};
+$('clr').onclick=()=>{A=B=null;results=null;$('qa').value=$('qb').value='';next='A';routeG.innerHTML='';drawMarks();hint();renderRes()};
+
+/* ---------- démarrage ---------- */
+const PRE=[['Part-Dieu','2 Boulevard Marius Vivier-Merle',564,-382,'Croix-Rousse','51 Grande Rue de la Croix-Rousse',-1397,-2059],['Bellecour','1 Place Bellecour',-1481,119,'La Doua','20 Avenue Albert Einstein',2174,-2503],['Confluence','86 Quai Perrache',-2459,3012,'Gratte-Ciel','10 Avenue Henri Barbusse',2267,-984],['Garibaldi','221 Rue Garibaldi',251,476,'Monplaisir','80 Avenue des Frères Lumière',1300,1676]];
+async function getJSON(u,cb){const r=await fetch(u);if(!r.ok)throw new Error(u);const rd=r.body.getReader();const ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;cb&&cb(n)}const b=new Uint8Array(n);let o=0;for(const c of ch){b.set(c,o);o+=c.length}return JSON.parse(new TextDecoder().decode(b))}
+let ROAD=null;
+function loadMore(){const got={r:0,a:0};const show=()=>$('hint').textContent=`Chargement des rues et des adresses… ${((got.r+got.a)/1e6).toFixed(1).replace('.',',')} Mo sur 4,3`;show();
+  Promise.all([getJSON('road.json',n=>{got.r=n;show()}),getJSON('adresses.json',n=>{got.a=n;show()})]).then(([r,a])=>{
+    ROAD=new Road(r);ADDR=a.s.map(z=>({v:z[0],c:a.c[z[1]],nums:z[2].split('|'),xs:z[3],ys:z[4],n:norm(z[0]+' '+a.c[z[1]]),rk:/^Lyon/.test(a.c[z[1]])?0:a.c[z[1]]==='Villeurbanne'?1:2+Math.hypot(z[3][0],z[4][0])/1e5}));
+    hint();compute(false)}).catch(()=>{$('hint').textContent="Les rues et adresses n'ont pas pu être chargées : trajets à vol d'oiseau."})}
+getJSON('data.json').then(d=>{D=d;R=new Router(D);buildPlaces();$('load').remove();
+  const sd=new Date(D.snap);$('snap').textContent=`(selon le relevé du ${sd.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} à ${sd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}, pas en temps réel)`;
+  drawBase();fit(-7000,-6000,6500,5500);
+  wire($('qa'),$('sa'),'A');wire($('qb'),$('sb'),'B');
+  const findP=n=>places.find(p=>p.label===n);
+  $('pre').innerHTML=PRE.map((p,i)=>`<button class="chip" type="button" data-i="${i}">${esc(p[0])} → ${esc(p[4])}</button>`).join('');
+  $('pre').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=PRE[+b.dataset.i];{A={x:p[2],y:p[3],label:p[1]};B={x:p[6],y:p[7],label:p[5]};$('qa').value=A.label;$('qb').value=B.label;$('qa').classList.add('on');$('qb').classList.add('on');next='B';sel='mix';drawMarks();hint();compute(true)}});
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('tclvelov-ab')||'null')}catch(e){}
+  if(saved&&saved.A&&saved.B){A=saved.A;B=saved.B;$('qa').value=A.label;$('qb').value=B.label;$('qa').classList.add('on');$('qb').classList.add('on');next='B';drawMarks();hint();compute(true)}
+  else $('pre').querySelector('button').click();
+  loadMore();
+}).catch(e=>{$('load').textContent='Impossible de charger les données du réseau.'});
+}
+</script>
+</body>
+</html>
