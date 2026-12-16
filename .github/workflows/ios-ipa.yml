@@ -6,12 +6,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
 jobs:
   ipa:
-    runs-on: macos-latest
+    # Mac Intel : les Mac ARM (macos-latest) de GitHub sont souvent saturés
+    # et le job restait en file d'attente sans démarrer.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
