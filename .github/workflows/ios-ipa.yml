@@ -14,6 +14,19 @@ permissions:
   contents: write
 
 jobs:
+  # Vérifie sur Linux que la partie web s'emballe bien avec Capacitor
+  # (rapide, et montre si les Mac GitHub sont le seul blocage).
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm run build:web
+      - run: npx cap sync ios || true
+
   ipa:
     # Mac Intel : les Mac ARM (macos-latest) de GitHub sont souvent saturés
     # et le job restait en file d'attente sans démarrer.
