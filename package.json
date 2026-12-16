@@ -1,0 +1,16 @@
+{
+  "name": "velov-lyon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Calculateur d'itinéraire TCL + Vélo'v à Lyon (app web + emballage iOS Capacitor)",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

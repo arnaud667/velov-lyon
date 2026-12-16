@@ -52,6 +52,22 @@ Toutes viennent de [data.grandlyon.com](https://data.grandlyon.com) (WFS) :
 - Adresses : `adr_voie_lieu.adradresse` ; communes : `adr_voie_lieu.adrcommunes_2024`
 - Fond de carte (eau) : `fpc_fond_plan_communaut.fpcplandeau`
 
+## App iOS (.ipa)
+
+Le workflow `.github/workflows/ios-ipa.yml` emballe la page web dans une app
+iOS avec [Capacitor](https://capacitorjs.com) et la compile sur un Mac de
+GitHub Actions. Le dossier `ios/` n'est pas dans le repo : il est régénéré à
+chaque build.
+
+- **Où trouver le .ipa** : onglet *Actions* → dernier run « Build iOS » →
+  section *Artifacts* → `velov-lyon-ipa` (un .zip qui contient le .ipa).
+  Après chaque push sur `main`, il est aussi dans la Release `latest-ipa`.
+- **Le .ipa n'est pas signé** (pas de compte Apple Developer). Pour l'installer
+  sur ton iPhone, utilise Sideloadly ou AltStore avec ton identifiant Apple
+  gratuit : ils le signent pour toi. L'app expire au bout de 7 jours, il suffit
+  de la réinstaller (AltStore peut le faire tout seul).
+- Lancer le build à la main : *Actions* → « Build iOS » → *Run workflow*.
+
 ## Limites actuelles
 
 - **Pas d'horaires réels** : le fichier GTFS des TCL demande un compte Grand Lyon.
