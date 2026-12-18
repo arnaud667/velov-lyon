@@ -1,0 +1,91 @@
+name: Build iOS (.ipa non signé)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  # Vérifie sur Linux que la partie web s'emballe bien avec Capacitor
+  # (rapide, et montre si les Mac GitHub sont le seul blocage).
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm run build:web
+      - run: npx cap sync ios || true
+
+  ipa:
+    # Mac Intel : les Mac ARM (macos-latest) de GitHub sont souvent saturés
+    # et le job restait en file d'attente sans démarrer.
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Installer Capacitor
+        run: npm install
+
+      - name: Préparer les fichiers web
+        run: npm run build:web
+
+      - name: Générer le projet iOS
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Version de Xcode
+        run: xcodebuild -version
+
+      - name: Compiler l'app (sans signature)
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$GITHUB_WORKSPACE/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Emballer en .ipa
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "App : $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry velov-lyon.ipa Payload
+          ls -lh velov-lyon.ipa
+
+      - name: Publier le .ipa (artefact du workflow)
+        uses: actions/upload-artifact@v4
+        with:
+          name: velov-lyon-ipa
+          path: velov-lyon.ipa
+          retention-days: 30
+
+      - name: Publier le .ipa dans une Release « latest-ipa »
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-ipa --yes --cleanup-tag || true
+          gh release create latest-ipa velov-lyon.ipa \
+            --title "Dernier .ipa iOS (non signé)" \
+            --notes "Généré automatiquement depuis le commit ${GITHUB_SHA::7}. À installer avec Sideloadly ou AltStore." \
+            --target "$GITHUB_SHA"
