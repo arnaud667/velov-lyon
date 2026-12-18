@@ -20,7 +20,7 @@
    PICTURE: la carte du réseau elle-même, grande, avec le trajet tracé dessus.
    COLOUR and TYPE: blanc, noir, rouge signal #e4002b, un gris ; Archivo large 800 pour les durées.
    LAYOUT: panneau de saisie et résultats à gauche, carte à droite ; empilé sous 900px. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--red:light-dark(#e4002b,#ff4d5e);--land:light-dark(#f4f4f2,#161616);--comm:light-dark(#fff,#1d1d1d);--water:light-dark(#cfe2ef,#1b2c3a);--bus:light-dark(#c9c9c9,#3a3a3a);--card:light-dark(#fff,#141414)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0f14);--ink:light-dark(#111,#e9edf1);--mut:light-dark(#666,#8f9aa5);--line:light-dark(#e3e3e3,#232c36);--red:light-dark(#e4002b,#ff4d5e);--land:light-dark(#f4f4f2,#0b1016);--comm:light-dark(#fff,#121a22);--water:light-dark(#cfe2ef,#0d2a40);--bus:light-dark(#c9c9c9,#2e3a46);--card:light-dark(#fff,#10161d);--ok:light-dark(#0a7d3b,#3ddc84);--glow:light-dark(rgba(228,0,43,.28),rgba(255,77,94,.45))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
@@ -74,6 +74,25 @@ details.opt summary{cursor:pointer;font-weight:700;min-height:32px}
 .empty{color:var(--mut);border:2px dashed var(--line);padding:18px;font-size:15px}
 .note{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
 .note a{color:inherit}
+body,.side,.card,.inp input,.zoom button,.btn,.chip,.hint,.sug{transition:background-color .45s,color .45s,border-color .45s}
+#map polygon,#map polyline,#map text{transition:fill .45s,stroke .45s}
+/* stations Vélo'v : survol animé */
+.vs{cursor:pointer;transform-box:fill-box;transform-origin:center;transition:transform .28s cubic-bezier(.34,1.56,.64,1),fill .3s,filter .3s}
+.vs:hover,.vs.hot{transform:scale(1.9);filter:drop-shadow(0 0 4px var(--glow)) drop-shadow(0 0 10px var(--glow))}
+.vs.used:not(.hot){animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1.25)}50%{transform:scale(1.6)}}
+.ripple{fill:none;stroke:var(--red);pointer-events:none;transform-box:fill-box;transform-origin:center;animation:ripple 1.1s ease-out infinite}
+@keyframes ripple{from{transform:scale(1);opacity:.9}to{transform:scale(4);opacity:0}}
+.tip{position:absolute;z-index:6;pointer-events:none;min-width:190px;max-width:260px;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.25);padding:10px 12px;font-size:14px;line-height:1.35;opacity:0;transform:translate(-50%,calc(-100% - 6px)) scale(.92);transform-origin:50% 100%;transition:opacity .18s,transform .22s cubic-bezier(.34,1.56,.64,1)}
+.tip.on{opacity:1;transform:translate(-50%,calc(-100% - 16px)) scale(1)}
+.tip b{display:block;font-size:15px;font-stretch:108%}
+.tip .nums{display:flex;gap:14px;margin-top:6px;font-variant-numeric:tabular-nums}
+.tip .nums span{display:flex;flex-direction:column}.tip .nums strong{font-size:22px;font-weight:800;line-height:1}
+.tip .bar{height:6px;background:var(--line);margin-top:8px;overflow:hidden;display:flex}
+.tip .bar i{display:block;height:100%;background:var(--red);animation:grow .6s cubic-bezier(.22,1,.36,1) both}
+@keyframes grow{from{width:0}}
+.tip .s{color:var(--mut);font-size:12px;margin-top:6px}
+@media(prefers-reduced-motion:reduce){.vs,.tip,.ripple,.vs.used{transition:none;animation:none}}
 .load{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--mut)}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.mapw{position:relative;height:62vh;order:-1}.side{border-right:0}.hint{font-size:13px}}
 @media(max-width:600px){.card .min{font-size:38px}.side{padding:18px 16px 32px}}
@@ -113,12 +132,13 @@ details.opt summary{cursor:pointer;font-weight:700;min-height:32px}
       </div>
     </details>
     <div class="res" id="res" aria-live="polite"><div class="empty">Tapez un arrêt dans A et B, ou cliquez deux fois sur la carte : d'abord le départ, puis l'arrivée.</div></div>
-    <p class="note">Estimations, pas des horaires : temps de trajet calculés sur la longueur des lignes et une vitesse moyenne par mode, attente égale à la moitié de l'intervalle habituel (métro 4 min, tram 7, lignes C 9, bus 15). Les trajets à vélo et à pied suivent les vraies rues (filaire des voies et aménagements cyclables de la Métropole), en préférant les pistes et bandes cyclables, mais sans connaître les sens interdits ni les pentes : la Croix-Rousse et Fourvière seront plus longues à vélo. Adresses : base adresses de la Métropole de Lyon. Disponibilités Vélo'v en direct (mises à jour chaque minute). Données : réseau TCL et stations Vélo'v, <a href="https://data.grandlyon.com" target="_blank" rel="noopener">data.grandlyon.com</a>.</p>
+    <p class="note">Estimations, pas des horaires : temps de trajet calculés sur la longueur des lignes et une vitesse moyenne par mode, attente égale à la moitié de l'intervalle habituel (métro 4 min, tram 7, lignes C 9, bus 15). Les trajets à vélo et à pied suivent les vraies rues (filaire des voies et aménagements cyclables de la Métropole), en préférant les pistes et bandes cyclables. Le calcul respecte les sens interdits (sauf double sens cyclable et zones 30), évite autoroutes et tunnels, et tient compte des pentes (courbes de niveau de la Métropole) : monter à la Croix-Rousse ou à Fourvière prend bien plus longtemps que descendre. Adresses : base adresses de la Métropole de Lyon. Disponibilités Vélo'v en direct (mises à jour chaque minute). Données : réseau TCL et stations Vélo'v, <a href="https://data.grandlyon.com" target="_blank" rel="noopener">data.grandlyon.com</a>.</p>
   </section>
   <section class="mapw" id="mapw">
     <svg id="map" aria-label="Carte du réseau TCL et des stations Vélo'v"></svg>
     <div class="load" id="load">Chargement du réseau…</div>
-    <div class="zoom"><button id="zi" type="button" aria-label="Zoomer">+</button><button id="zo" type="button" aria-label="Dézoomer">−</button></div>
+    <div class="zoom"><button id="zi" type="button" aria-label="Zoomer">+</button><button id="zo" type="button" aria-label="Dézoomer">−</button><button id="theme" type="button" aria-label="Changer de thème"></button></div>
+    <div class="tip" id="tip" role="tooltip"></div>
     <div class="hint" id="hint">Cliquez sur la carte pour placer le départ (A).</div>
   </section>
 </div>
@@ -132,15 +152,16 @@ const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[
 const NS='http://www.w3.org/2000/svg';
 const svg=$('map');
 let labG,D,R,places=[],A=null,B=null,next='A',view,sel='mix',results=null,routeG,markG,velG;
-const st={bs:15,ws:4.5,tp:1.5,mb:8,av:false};
+const st={bs:15,ws:4.5,tp:1.5,mb:8,av:true};
 try{Object.assign(st,JSON.parse(localStorage.getItem('tclvelov-opts')||'{}'))}catch(e){}
 const fmtMin=m=>m<1?'<1':String(Math.round(m));
+const fmtUp=l=>l.up>=8?` · <span title="dénivelé positif">↗ ${Math.round(l.up)} m de montée</span>`:'';
 const fmtKm=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 const lum=h=>{const n=parseInt(h.slice(1),16);return(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255};
 const badge=k=>{const L=D.lines[k];const c=L.c||'#888';return `<span class="bd ${L.f==='MET'?'met':''}" style="background:${esc(c)};color:${lum(c)>0.6?'#111':'#fff'}">${esc(L.l)}</span>`};
 
 /* ---------- carte ---------- */
-function setView(v){view=v;svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`);const r=Math.max(18,v.w/svg.clientWidth*3.2);velG&&velG.querySelectorAll('circle').forEach(c=>c.setAttribute('r',r));if(labG){const k=v.w/svg.clientWidth;labG.setAttribute('font-size',12*k);labG.style.display=v.w<16000?'':'none';labG.querySelectorAll('text').forEach(t=>{t.setAttribute('dx',8*k);t.setAttribute('dy',4*k)})}drawMarks()}
+function setView(v){view=v;svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`);const r=Math.max(18,v.w/svg.clientWidth*3.2);velG&&velG.querySelectorAll('circle').forEach(c=>c.setAttribute('r',r));if(hot!=null&&drag&&drag.moved>6)hideTip();else placeTip();if(labG){const k=v.w/svg.clientWidth;labG.setAttribute('font-size',12*k);labG.style.display=v.w<16000?'':'none';labG.querySelectorAll('text').forEach(t=>{t.setAttribute('dx',8*k);t.setAttribute('dy',4*k)})}drawMarks()}
 function fit(x0,y0,x1,y1){const W=svg.clientWidth||800,H=svg.clientHeight||600;let w=x1-x0,h=y1-y0;if(w/h<W/H)w=h*W/H;else h=w*H/W;setView({x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2,w,h})}
 function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
 const pts=a=>{let s='';for(let i=0;i<a.length;i+=2)s+=a[i]+','+a[i+1]+' ';return s};
@@ -157,11 +178,27 @@ function drawBase(){
   labG=el('g',{'font-family':'Archivo,sans-serif','font-weight':700,fill:'var(--ink)',stroke:'var(--land)','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},svg);
   const seen=new Map();for(const p of D.pats){const f=D.lines[p.k].f;if(f!=='MET'&&f!=='FUN')continue;for(const i of p.s){const s=D.stops[i];if(!seen.has(s[0]))seen.set(s[0],[s[1],s[2]])}}
   for(const[n,[x,y]]of seen){const t=el('text',{x,y,'vector-effect':'non-scaling-stroke'},labG);t.textContent=n}
-  velG=el('g',{},svg);drawVel();
-  routeG=el('g',{},svg);markG=el('g',{},svg);
+  routeG=el('g',{'pointer-events':'none'},svg);velG=el('g',{},svg);drawVel();markG=el('g',{'pointer-events':'none'},svg);
 }
 function drawVel(){if(!velG)return;velG.innerHTML='';const w=LIVE?'en direct':'relevé';
-  D.vel.forEach(v=>{const c=el('circle',{cx:v[2],cy:v[3],r:30,fill:st.av&&(v[4]===0||v[5]===0)?'var(--mut)':'var(--red)',stroke:'var(--bg)','stroke-width':1,'vector-effect':'non-scaling-stroke'},velG);el('title',{},c).textContent=`Vélo'v ${v[0]} · ${v[4]} vélos, ${v[5]} places (${w})`})}
+  const used=usedStations();
+  D.vel.forEach((v,j)=>{const c=el('circle',{cx:v[2],cy:v[3],r:30,class:'vs'+(used.has(j)?' used':''),'data-j':j,fill:st.av&&(v[4]===0||v[5]===0)?'var(--mut)':'var(--red)',stroke:'var(--bg)','stroke-width':1,'vector-effect':'non-scaling-stroke','aria-label':`Vélo'v ${v[0]} : ${v[4]} vélos, ${v[5]} places (${w})`},velG)});
+  if(hot!=null)showTip(hot)}
+/* survol d'une station : grossit, onde, fiche avec vélos et places */
+let hot=null,ripG=null;
+function usedStations(){const s=new Set(),r=results&&results[sel];if(r&&R)for(const l of r.legs)if(l.t==='bike'&&!l.own){s.add(l.from-R.NS);s.add(l.to-R.NS)}return s}
+function showTip(j){const v=D.vel[j],tip=$('tip'),c=velG.querySelector(`[data-j="${j}"]`);if(!c)return;hot=j;
+  velG.querySelectorAll('.hot').forEach(x=>x!==c&&x.classList.remove('hot'));c.classList.add('hot');velG.appendChild(c);
+  if(ripG)ripG.remove();ripG=el('circle',{cx:v[2],cy:v[3],r:c.getAttribute('r'),class:'ripple','stroke-width':2,'vector-effect':'non-scaling-stroke'},velG);
+  const tot=v[4]+v[5],pct=tot?Math.round(v[4]/tot*100):0;
+  tip.innerHTML=`<b>${esc(v[0])}</b><div class="nums"><span><strong>${v[4]}</strong>vélo${v[4]>1?'s':''}</span><span><strong>${v[5]}</strong>place${v[5]>1?'s':''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="s">${LIVE?'En direct, '+LIVE.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Relevé figé'} · station ${v[1]}</div>`;
+  placeTip();tip.classList.add('on')}
+function placeTip(){if(hot==null)return;const v=D.vel[hot],tip=$('tip'),b=svg.getBoundingClientRect(),w=$('mapw').getBoundingClientRect();
+  tip.style.left=Math.min(w.width-140,Math.max(140,b.left-w.left+(v[2]-view.x)/view.w*b.width))+'px';tip.style.top=(b.top-w.top+(v[3]-view.y)/view.h*b.height)+'px';
+  if(ripG)ripG.setAttribute('r',velG.querySelector('.vs').getAttribute('r'))}
+function hideTip(){hot=null;$('tip').classList.remove('on');if(ripG){ripG.remove();ripG=null}velG&&velG.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot'))}
+svg.addEventListener('pointerover',e=>{if(drag&&drag.moved>6)return;const c=e.target.closest&&e.target.closest('.vs');if(c)showTip(+c.dataset.j)});
+svg.addEventListener('pointerout',e=>{const c=e.target.closest&&e.target.closest('.vs');if(c&&e.pointerType==='mouse')hideTip()});
 /* ---------- Vélo'v en temps réel (open data Grand Lyon, mis à jour chaque minute) ---------- */
 const VELOV_LIVE='https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature&typename=metropole-de-lyon:jcd_jcdecaux.jcdvelov&outputFormat=application/json&propertyName=number,available_bikes,available_bike_stands,status';
 let LIVE=null,liveTimer=null;
@@ -180,7 +217,7 @@ function drawMarks(){if(!markG)return;markG.innerHTML='';const r=view.w/svg.clie
   for(const [p,l,c] of [[A,'A','var(--ink)'],[B,'B','var(--red)']]){if(!p)continue;
     el('circle',{cx:p.x,cy:p.y,r:13*r,fill:c,stroke:'var(--bg)','stroke-width':3,'vector-effect':'non-scaling-stroke'},markG);
     const t=el('text',{x:p.x,y:p.y+5*r,'text-anchor':'middle','font-size':14*r,'font-weight':800,fill:l==='A'?'var(--bg)':'#fff','font-family':'Archivo,sans-serif'},markG);t.textContent=l}}
-function drawRoute(){routeG.innerHTML='';const r=results&&results[sel];if(!r)return;
+function drawRoute(){routeG.innerHTML='';if(velG){const u=usedStations();velG.querySelectorAll('.vs').forEach(c=>c.classList.toggle('used',u.has(+c.dataset.j)))}const r=results&&results[sel];if(!r)return;
   for(const l of r.legs){const p=l.pts.map(q=>q[0]+','+q[1]).join(' ');
     if(l.t==='walk')el('polyline',{points:p,fill:'none',stroke:'var(--ink)','stroke-width':3,'stroke-dasharray':'2 6','stroke-linecap':'round','vector-effect':'non-scaling-stroke'},routeG);
     else{const c=l.t==='bike'?(l.own?'var(--ink)':'var(--red)'):(D.lines[l.line].c||'#888');
@@ -194,9 +231,23 @@ svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!drag)return;c
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(drag.pd)zoomAt(drag.pd/d,(a[0]+b[0])/2,(a[1]+b[1])/2);drag.pd=d;drag.moved=99;return}
   const b=svg.getBoundingClientRect();const dx=e.clientX-old[0],dy=e.clientY-old[1];drag.moved+=Math.abs(dx)+Math.abs(dy);
   setView({...view,x:view.x-dx/b.width*view.w,y:view.y-dy/b.height*view.h})});
-const up=e=>{ptrs.delete(e.pointerId);if(drag&&drag.moved<6&&ptrs.size===0&&e.type==='pointerup'){const[x,y]=toMap(e.clientX,e.clientY);place(next,{x,y,label:nearLabel(x,y)})}if(ptrs.size===0)drag=null};
+const up=e=>{ptrs.delete(e.pointerId);if(drag&&drag.moved<6&&ptrs.size===0&&e.type==='pointerup'){const hit=document.elementFromPoint(e.clientX,e.clientY),c=hit&&hit.closest&&hit.closest('.vs');
+    if(c){const v=D.vel[+c.dataset.j];if(e.pointerType!=='mouse'&&hot!==+c.dataset.j){showTip(+c.dataset.j);drag=null;return}place(next,{x:v[2],y:v[3],label:"Vélo'v "+v[0]})}
+    else{hideTip();const[x,y]=toMap(e.clientX,e.clientY);place(next,{x,y,label:nearLabel(x,y)})}}if(ptrs.size===0)drag=null};
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
+/* thème : auto (système) → sombre → clair */
+const THEMES=['auto','dark','light'],TL={auto:'Thème : automatique',dark:'Thème : sombre',light:'Thème : clair'},
+  TI={auto:'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+      dark:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/>',
+      light:'<circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>'};
+let theme='auto';try{theme=localStorage.getItem('tclvelov-theme')||'auto'}catch(e){}
+function applyTheme(){if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=theme;
+  const dark=theme==='dark'||(theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name=theme-color]').setAttribute('content',dark?'#0b0f14':'#e4002b');
+  const b=$('theme');b.innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="display:block;margin:auto">${TI[theme]}</svg>`;b.title=TL[theme]+' (cliquer pour changer)';b.setAttribute('aria-label',TL[theme])}
+$('theme').onclick=()=>{theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem('tclvelov-theme',theme)}catch(e){}applyTheme()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);applyTheme();
 $('zi').onclick=()=>{const b=svg.getBoundingClientRect();zoomAt(0.6,b.left+b.width/2,b.top+b.height/2)};
 $('zo').onclick=()=>{const b=svg.getBoundingClientRect();zoomAt(1.6,b.left+b.width/2,b.top+b.height/2)};
 const ro=new ResizeObserver(()=>{if(view){const W=svg.clientWidth,H=svg.clientHeight;if(W&&H)setView({...view,h:view.w*H/W})}});ro.observe(svg);
@@ -246,22 +297,22 @@ function compute(refit){if(!A||!B){renderRes();return}
   const base={walkSpeed:st.ws,bikeSpeed:st.bs,transferPen:st.tp,useAvail:st.av,maxBike:st.mb*1000};
   base.road=ROAD;results={};for(const[k,,o]of MODES)results[k]=refine(R.route([A.x,A.y],[B.x,B.y],{...base,...o}));
   const wmin=st.ws*1000/60,bmin=st.bs*1000/60;
-  const wr=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'walk');const walk=wr?wr.m:Math.hypot(A.x-B.x,A.y-B.y)*1.25;results.walk={total:walk/wmin,m:walk};
-  const br=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'bike');results.own=br?{total:br.m/bmin+1,legs:[{t:'bike',own:true,min:br.m/bmin+1,m:br.m,pts:br.pts,via:ROAD.streets(br.names,200).slice(0,8)}]}:null;
+  const wr=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'walk');const walk=wr?wr.m:Math.hypot(A.x-B.x,A.y-B.y)*1.25;results.walk={total:(wr?wr.q:walk)/wmin,m:walk};
+  const br=ROAD&&ROAD.route([A.x,A.y],[B.x,B.y],'bike');results.own=br?{total:br.q/bmin+1,legs:[{t:'bike',own:true,min:br.q/bmin+1,m:br.m,up:br.up,pts:br.pts,via:ROAD.streets(br.names,200).slice(0,8)}]}:null;
   if(refit){const xs=[A.x,B.x],ys=[A.y,B.y];const pad=Math.max(600,Math.hypot(A.x-B.x,A.y-B.y)*0.25);fit(Math.min(...xs)-pad,Math.min(...ys)-pad,Math.max(...xs)+pad,Math.max(...ys)+pad)}
   renderRes();drawRoute()}
 function refine(r){if(!r||!ROAD)return r;const wmin=st.ws*1000/60,bmin=st.bs*1000/60;
   for(const l of r.legs){const a=l.pts[0],b=l.pts[l.pts.length-1];
-    if(l.t==='walk'){const x=ROAD.route(a,b,'walk');if(x&&x.m<l.m*2.5+300){l.pts=x.pts;l.m=x.m;l.min=x.m/wmin}}
-    else if(l.t==='bike'){const x=ROAD.route(a,b,'bike');if(x){l.pts=x.pts;l.m=x.m;l.min=1.5+x.m/bmin;l.via=ROAD.streets(x.names,150).slice(0,6)}}}
+    if(l.t==='walk'){const x=ROAD.route(a,b,'walk');if(x&&x.m<l.m*2.5+300){l.pts=x.pts;l.m=x.m;l.up=x.up;l.min=x.q/wmin}}
+    else if(l.t==='bike'){const x=ROAD.route(a,b,'bike');if(x){l.pts=x.pts;l.m=x.m;l.up=x.up;l.min=1.5+x.q/bmin;l.via=ROAD.streets(x.names,150).slice(0,6)}}}
   r.total=r.legs.reduce((s,l)=>s+l.min+(l.wait||0),0);return r}
 function uses(r,t){return r&&r.legs.some(l=>l.t===t)}
 function seqHtml(r){return r.legs.map(l=>l.t==='walk'?`<span>pied ${fmtMin(l.min)}'</span>`:l.t==='bike'?`<span class="bd vel"${l.own?' style="background:var(--ink);color:var(--bg)"':''}>${l.own?'Vélo':"Vélo'v"}</span>`:badge(l.line)).join('<span aria-hidden="true">›</span>')}
 function stepsHtml(r){let t=0,h='';const V=D.vel;
   for(const l of r.legs){const at=`<span class="t">${t<0.01?'0':fmtMin(t)}'</span>`;
-    if(l.t==='walk')h+=`<li>${at}<div>Marcher jusqu'à ${esc(R.name(l.to))}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min</div></div></li>`;
-    else if(l.own)h+=`<li>${at}<div>Rouler${l.via.length?' par '+l.via.map(esc).join(', '):' jusqu\'à l\'arrivée'}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min, stationnement compris</div></div></li>`;
-    else if(l.t==='bike'){const a=V[l.from-R.NS],b=V[l.to-R.NS];h+=`<li>${at}<div>Prendre un Vélo'v à <b>${esc(a[0])}</b>, le déposer à <b>${esc(b[0])}</b><div class="s">${l.via&&l.via.length?'Par '+l.via.map(esc).join(', ')+'<br>':''}${fmtKm(l.m)} · ${fmtMin(l.min)} min, prise et dépose comprises · ${LIVE?'en direct':'au relevé'} : ${a[4]} vélos au départ, ${b[5]} places à l'arrivée</div></div></li>`}
+    if(l.t==='walk')h+=`<li>${at}<div>Marcher jusqu'à ${esc(R.name(l.to))}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min${fmtUp(l)}</div></div></li>`;
+    else if(l.own)h+=`<li>${at}<div>Rouler${l.via.length?' par '+l.via.map(esc).join(', '):' jusqu\'à l\'arrivée'}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min, stationnement compris${fmtUp(l)}</div></div></li>`;
+    else if(l.t==='bike'){const a=V[l.from-R.NS],b=V[l.to-R.NS];h+=`<li>${at}<div>Prendre un Vélo'v à <b>${esc(a[0])}</b>, le déposer à <b>${esc(b[0])}</b><div class="s">${l.via&&l.via.length?'Par '+l.via.map(esc).join(', ')+'<br>':''}${fmtKm(l.m)} · ${fmtMin(l.min)} min, prise et dépose comprises${fmtUp(l)} · ${LIVE?'en direct':'au relevé'} : ${a[4]} vélos au départ, ${b[5]} places à l'arrivée</div></div></li>`}
     else{const L=D.lines[l.line];h+=`<li>${at}<div>${badge(l.line)} direction ${esc(l.dir.replace(/[\s.]+$/,''))}<div class="s">Monter à ${esc(R.name(l.from))}, descendre à ${esc(R.name(l.to))} · ${l.stops} arrêt${l.stops>1?'s':''} · ${fmtMin(l.min)} min + attente ≈ ${fmtMin(l.wait)} min (un passage toutes les ${l.hw} min environ)</div></div></li>`;t+=l.wait}
     t+=l.min}
   return h+`<li><span class="t">${fmtMin(t)}'</span><div><b>Arrivée</b></div></li>`}

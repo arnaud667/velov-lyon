@@ -39,7 +39,9 @@ Les scripts lisent des exports GeoJSON du WFS Grand Lyon déposés dans
 script, à adapter) :
 
 1. `scripts/prep.py` → `data.json` (arrêts, lignes, Vélo'v, fond de carte)
-2. `scripts/prep2.py` → `road.json` (a besoin de `data.json`)
+2. `scripts/contours.py courbes.json courbes.npy` puis `scripts/prep2.py` → `road.json`
+   (a besoin de `data.json`, de `axe.json`, `zca.json` et des aménagements cyclables ;
+   dossiers réglables avec les variables `DL` et `OUT`, nécessite numpy et scipy)
 3. `scripts/prep3.py` → `adresses.json`
 
 ## Sources de données
@@ -73,10 +75,15 @@ chaque build.
 - **Pas d'horaires réels** : le fichier GTFS des TCL demande un compte Grand Lyon.
   Le calcul utilise une vitesse moyenne par mode et une attente égale à la
   moitié de l'intervalle entre deux passages.
-- **Vélo'v pas en temps réel** : la disponibilité des vélos et des places est
-  une photo figée dans `data.json` (date affichée dans la page).
-- **Vélo simplifié** : pas de sens uniques ni de pente ; les pistes cyclables
-  sont favorisées (coût ×0,8 à ×0,85).
+- **Vélo'v en direct** : la page interroge le WFS Grand Lyon chaque minute ; si
+  le réseau ne répond pas, elle retombe sur le relevé figé dans `data.json`.
+- **Trajets à vélo** : le graphe des rues (`adr_voie_lieu.adraxevoie`) respecte
+  les sens uniques, sauf double sens cyclable ou zone 30 / de rencontre
+  (`pvozoneapaisee`) ; autoroutes, voies rapides, tunnels et trémies sont exclus,
+  les escaliers sont réservés aux piétons. Le dénivelé vient des courbes de
+  niveau (`fpccourbeniveau`, tous les 2 m) : 1 m de montée compte comme 20 m de
+  plat à vélo (8 m à pied), la descente fait gagner un peu de temps. Les pistes
+  cyclables restent favorisées (coût ×0,8 à ×0,85). Pas de feux ni de trafic.
 
 ## Mettre en ligne avec GitHub Pages
 
