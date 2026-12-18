@@ -106,7 +106,7 @@ details.opt summary{cursor:pointer;font-weight:700;min-height:32px}
       </div>
     </details>
     <div class="res" id="res" aria-live="polite"><div class="empty">Tapez un arrêt dans A et B, ou cliquez deux fois sur la carte : d'abord le départ, puis l'arrivée.</div></div>
-    <p class="note">Estimations, pas des horaires : temps de trajet calculés sur la longueur des lignes et une vitesse moyenne par mode, attente égale à la moitié de l'intervalle habituel (métro 4 min, tram 7, lignes C 9, bus 15). Les trajets à vélo et à pied suivent les vraies rues (filaire des voies et aménagements cyclables de la Métropole), en préférant les pistes et bandes cyclables, mais sans connaître les sens interdits ni les pentes : la Croix-Rousse et Fourvière seront plus longues à vélo. Adresses : base adresses de la Métropole de Lyon. Données : réseau TCL et stations Vélo'v, <a href="https://data.grandlyon.com" target="_blank" rel="noopener">data.grandlyon.com</a>.</p>
+    <p class="note">Estimations, pas des horaires : temps de trajet calculés sur la longueur des lignes et une vitesse moyenne par mode, attente égale à la moitié de l'intervalle habituel (métro 4 min, tram 7, lignes C 9, bus 15). Les trajets à vélo et à pied suivent les vraies rues (filaire des voies et aménagements cyclables de la Métropole), en préférant les pistes et bandes cyclables, mais sans connaître les sens interdits ni les pentes : la Croix-Rousse et Fourvière seront plus longues à vélo. Adresses : base adresses de la Métropole de Lyon. Disponibilités Vélo'v en direct (mises à jour chaque minute). Données : réseau TCL et stations Vélo'v, <a href="https://data.grandlyon.com" target="_blank" rel="noopener">data.grandlyon.com</a>.</p>
   </section>
   <section class="mapw" id="mapw">
     <svg id="map" aria-label="Carte du réseau TCL et des stations Vélo'v"></svg>
@@ -150,10 +150,25 @@ function drawBase(){
   labG=el('g',{'font-family':'Archivo,sans-serif','font-weight':700,fill:'var(--ink)',stroke:'var(--land)','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},svg);
   const seen=new Map();for(const p of D.pats){const f=D.lines[p.k].f;if(f!=='MET'&&f!=='FUN')continue;for(const i of p.s){const s=D.stops[i];if(!seen.has(s[0]))seen.set(s[0],[s[1],s[2]])}}
   for(const[n,[x,y]]of seen){const t=el('text',{x,y,'vector-effect':'non-scaling-stroke'},labG);t.textContent=n}
-  velG=el('g',{},svg);
-  D.vel.forEach(v=>{const c=el('circle',{cx:v[2],cy:v[3],r:30,fill:st.av&&(v[4]===0||v[5]===0)?'var(--mut)':'var(--red)',stroke:'var(--bg)','stroke-width':1,'vector-effect':'non-scaling-stroke'},velG);el('title',{},c).textContent=`Vélo'v ${v[0]} · ${v[4]} vélos, ${v[5]} places (relevé)`});
+  velG=el('g',{},svg);drawVel();
   routeG=el('g',{},svg);markG=el('g',{},svg);
 }
+function drawVel(){if(!velG)return;velG.innerHTML='';const w=LIVE?'en direct':'relevé';
+  D.vel.forEach(v=>{const c=el('circle',{cx:v[2],cy:v[3],r:30,fill:st.av&&(v[4]===0||v[5]===0)?'var(--mut)':'var(--red)',stroke:'var(--bg)','stroke-width':1,'vector-effect':'non-scaling-stroke'},velG);el('title',{},c).textContent=`Vélo'v ${v[0]} · ${v[4]} vélos, ${v[5]} places (${w})`})}
+/* ---------- Vélo'v en temps réel (open data Grand Lyon, mis à jour chaque minute) ---------- */
+const VELOV_LIVE='https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature&typename=metropole-de-lyon:jcd_jcdecaux.jcdvelov&outputFormat=application/json&propertyName=number,available_bikes,available_bike_stands,status';
+let LIVE=null,liveTimer=null;
+function snapLabel(){const d=LIVE||new Date(D.snap),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  $('snap').textContent=LIVE?`(disponibilités en direct, mises à jour à ${h})`:`(selon le relevé du ${d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} à ${h}, pas en temps réel)`}
+async function refreshVelov(){
+  try{const r=await fetch(VELOV_LIVE,{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+    const by=new Map();for(const f of j.features){const p=f.properties;by.set(p.number,p)}
+    let n=0;for(const v of D.vel){const p=by.get(v[1]);if(!p)continue;const open=p.status==='OPEN';v[4]=open?p.available_bikes|0:0;v[5]=open?p.available_bike_stands|0:0;n++}
+    if(!n)throw new Error('aucune station');
+    LIVE=new Date();snapLabel();drawVel();setView(view);if(A&&B)compute(false)
+  }catch(e){if(!LIVE)snapLabel();else $('snap').textContent='(dernière mise à jour en direct à '+LIVE.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+', connexion perdue)'}}
+function startLive(){refreshVelov();clearInterval(liveTimer);liveTimer=setInterval(()=>{if(!document.hidden)refreshVelov()},60000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&(!LIVE||Date.now()-LIVE>60000))refreshVelov()});
 function drawMarks(){if(!markG)return;markG.innerHTML='';const r=view.w/svg.clientWidth;
   for(const [p,l,c] of [[A,'A','var(--ink)'],[B,'B','var(--red)']]){if(!p)continue;
     el('circle',{cx:p.x,cy:p.y,r:13*r,fill:c,stroke:'var(--bg)','stroke-width':3,'vector-effect':'non-scaling-stroke'},markG);
@@ -239,7 +254,7 @@ function stepsHtml(r){let t=0,h='';const V=D.vel;
   for(const l of r.legs){const at=`<span class="t">${t<0.01?'0':fmtMin(t)}'</span>`;
     if(l.t==='walk')h+=`<li>${at}<div>Marcher jusqu'à ${esc(R.name(l.to))}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min</div></div></li>`;
     else if(l.own)h+=`<li>${at}<div>Rouler${l.via.length?' par '+l.via.map(esc).join(', '):' jusqu\'à l\'arrivée'}<div class="s">${fmtKm(l.m)} · ${fmtMin(l.min)} min, stationnement compris</div></div></li>`;
-    else if(l.t==='bike'){const a=V[l.from-R.NS],b=V[l.to-R.NS];h+=`<li>${at}<div>Prendre un Vélo'v à <b>${esc(a[0])}</b>, le déposer à <b>${esc(b[0])}</b><div class="s">${l.via&&l.via.length?'Par '+l.via.map(esc).join(', ')+'<br>':''}${fmtKm(l.m)} · ${fmtMin(l.min)} min, prise et dépose comprises · au relevé : ${a[4]} vélos au départ, ${b[5]} places à l'arrivée</div></div></li>`}
+    else if(l.t==='bike'){const a=V[l.from-R.NS],b=V[l.to-R.NS];h+=`<li>${at}<div>Prendre un Vélo'v à <b>${esc(a[0])}</b>, le déposer à <b>${esc(b[0])}</b><div class="s">${l.via&&l.via.length?'Par '+l.via.map(esc).join(', ')+'<br>':''}${fmtKm(l.m)} · ${fmtMin(l.min)} min, prise et dépose comprises · ${LIVE?'en direct':'au relevé'} : ${a[4]} vélos au départ, ${b[5]} places à l'arrivée</div></div></li>`}
     else{const L=D.lines[l.line];h+=`<li>${at}<div>${badge(l.line)} direction ${esc(l.dir.replace(/[\s.]+$/,''))}<div class="s">Monter à ${esc(R.name(l.from))}, descendre à ${esc(R.name(l.to))} · ${l.stops} arrêt${l.stops>1?'s':''} · ${fmtMin(l.min)} min + attente ≈ ${fmtMin(l.wait)} min (un passage toutes les ${l.hw} min environ)</div></div></li>`;t+=l.wait}
     t+=l.min}
   return h+`<li><span class="t">${fmtMin(t)}'</span><div><b>Arrivée</b></div></li>`}
@@ -272,7 +287,7 @@ function loadMore(){const got={r:0,a:0};const show=()=>$('hint').textContent=`Ch
     ROAD=new Road(r);ADDR=a.s.map(z=>({v:z[0],c:a.c[z[1]],nums:z[2].split('|'),xs:z[3],ys:z[4],n:norm(z[0]+' '+a.c[z[1]]),rk:/^Lyon/.test(a.c[z[1]])?0:a.c[z[1]]==='Villeurbanne'?1:2+Math.hypot(z[3][0],z[4][0])/1e5}));
     hint();compute(false)}).catch(()=>{$('hint').textContent="Les rues et adresses n'ont pas pu être chargées : trajets à vol d'oiseau."})}
 getJSON('data.json').then(d=>{D=d;R=new Router(D);buildPlaces();$('load').remove();
-  const sd=new Date(D.snap);$('snap').textContent=`(selon le relevé du ${sd.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} à ${sd.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}, pas en temps réel)`;
+  snapLabel();
   drawBase();fit(-7000,-6000,6500,5500);
   wire($('qa'),$('sa'),'A');wire($('qb'),$('sb'),'B');
   const findP=n=>places.find(p=>p.label===n);
@@ -281,7 +296,7 @@ getJSON('data.json').then(d=>{D=d;R=new Router(D);buildPlaces();$('load').remove
   let saved=null;try{saved=JSON.parse(localStorage.getItem('tclvelov-ab')||'null')}catch(e){}
   if(saved&&saved.A&&saved.B){A=saved.A;B=saved.B;$('qa').value=A.label;$('qb').value=B.label;$('qa').classList.add('on');$('qb').classList.add('on');next='B';drawMarks();hint();compute(true)}
   else $('pre').querySelector('button').click();
-  loadMore();
+  loadMore();startLive();
 }).catch(e=>{$('load').textContent='Impossible de charger les données du réseau.'});
 }
 </script>
