@@ -47,6 +47,9 @@
     const push = (c, u) => { heap.push([c, u]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let a = 2 * i + 1, b = a + 1, m = i; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
     const relax = (u, v, c, k) => { const nc = dist[u] + c; if (nc < dist[v] - 1e-9) { dist[v] = nc; prev[v] = u; kind[v] = k; push(nc, v); } };
+    // marche : distance à vol d'oiseau x1,25 + 8 m par mètre de montée (si l'altitude est connue)
+    const zOf = road && road.zg ? (x, y) => road.z(x, y) : null;
+    const walkMin = (x, y, X, Y, d) => (zOf ? d + 8 * Math.max(0, zOf(X, Y) - zOf(x, y)) : d) / wm;
     const sx = i => S[i][1], sy = i => S[i][2], vx = j => V[j][2], vy = j => V[j][3];
     const canTake = j => !opts.useAvail || V[j][4] > 0, canDock = j => !opts.useAvail || V[j][5] > 0;
     // K: 1 walk, 2 board, 3 ride, 4 alight, 5 bike
@@ -64,11 +67,11 @@
       const isO = u === O, isV = u >= NS && u < O;
       // walk to destination
       const dd = Math.hypot(this.d[0] - x, this.d[1] - y);
-      if (dd <= (isO ? 1e9 : maxWalk)) relax(u, D, dd / wm, 1);
+      if (dd <= (isO ? 1e9 : maxWalk)) relax(u, D, walkMin(x, y, this.d[0], this.d[1], dd), 1);
       if (!lastWalk || isO) {
         const r = isO ? maxWalk : tW;
-        if (opts.transit) for (const [i, dm] of this.near(this.gS, x, y, r, sx, sy)) if (i !== u) relax(u, i, dm / wm + (isO ? 0 : 0.5), 1);
-        if (opts.bike) for (const [j, dm] of this.near(this.gV, x, y, isO ? maxWalk : tW, vx, vy)) if (NS + j !== u) relax(u, NS + j, dm / wm, 1);
+        if (opts.transit) for (const [i, dm] of this.near(this.gS, x, y, r, sx, sy)) if (i !== u) relax(u, i, walkMin(x, y, S[i][1], S[i][2], dm) + (isO ? 0 : 0.5), 1);
+        if (opts.bike) for (const [j, dm] of this.near(this.gV, x, y, isO ? maxWalk : tW, vx, vy)) if (NS + j !== u) relax(u, NS + j, walkMin(x, y, V[j][2], V[j][3], dm), 1);
       }
       if (u < NS && opts.transit) {
         for (const [pi, k] of this.byStop[u]) relax(u, R0 + this.off[pi] + k, P[pi].h / 2 + opts.transferPen, 2);
