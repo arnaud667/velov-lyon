@@ -84,3 +84,9 @@ Settings → Pages → *Deploy from a branch* → branche `main`, dossier `/ (ro
 Le site sera servi sur `https://arnaud667.github.io/velov-lyon/`. Une fois en
 ligne, la page pourra interroger directement l'API Vélo'v de Grand Lyon pour
 afficher la disponibilité en temps réel (prochaine étape).
+
+## Installer sur iPhone sans sideloading (web app)
+
+1. Activer GitHub Pages : Settings › Pages › Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
+2. Sur l'iPhone, ouvrir https://arnaud667.github.io/velov-lyon/ dans Safari.
+3. Partager › « Sur l'écran d'accueil ». L'app s'ouvre en plein écran, sans expiration ni Apple ID.
